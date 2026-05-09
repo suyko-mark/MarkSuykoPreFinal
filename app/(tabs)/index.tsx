@@ -1,98 +1,315 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from "react";
+import {
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const numbers = [1, 2, 3, 4, 5, 6, 7, 8];
+
+type CardType = {
+  id: number;
+  value: number;
+};
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [cards, setCards] = useState<CardType[]>([]);
+  const [flippedCards, setFlippedCards] = useState<number[]>([]);
+  const [matchedCards, setMatchedCards] = useState<number[]>([]);
+  const [score, setScore] = useState(0);
+  const [moves, setMoves] = useState(0);
+  const [openedBefore, setOpenedBefore] = useState<number[]>([]);
+  const [disabled, setDisabled] = useState(false);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  useEffect(() => {
+    startGame();
+  }, []);
+
+  const shuffleArray = (array: CardType[]) => {
+    return array.sort(() => Math.random() - 0.5);
+  };
+
+  const startGame = () => {
+    const duplicated = [...numbers, ...numbers];
+
+    const shuffled = shuffleArray(
+      duplicated.map((num, index) => ({
+        id: index,
+        value: num,
+      }))
+    );
+
+    setCards(shuffled);
+    setFlippedCards([]);
+    setMatchedCards([]);
+    setScore(0);
+    setMoves(0);
+    setOpenedBefore([]);
+    setDisabled(false);
+  };
+
+  const handleFlip = (card: CardType) => {
+    if (
+      disabled ||
+      flippedCards.length === 2 ||
+      flippedCards.includes(card.id) ||
+      matchedCards.includes(card.value)
+    ) {
+      return;
+    }
+
+    // Deduct -1 if card already opened before
+    if (openedBefore.includes(card.id)) {
+      setScore((prev) => prev - 1);
+    } else {
+      setOpenedBefore((prev) => [...prev, card.id]);
+    }
+
+    const updatedFlipped = [...flippedCards, card.id];
+    setFlippedCards(updatedFlipped);
+
+    if (updatedFlipped.length === 2) {
+      setDisabled(true);
+      setMoves((prev) => prev + 1);
+
+      const firstCard = cards.find(
+        (c) => c.id === updatedFlipped[0]
+      );
+
+      const secondCard = cards.find(
+        (c) => c.id === updatedFlipped[1]
+      );
+
+      if (
+        firstCard &&
+        secondCard &&
+        firstCard.value === secondCard.value
+      ) {
+        setMatchedCards((prev) => [
+          ...prev,
+          firstCard.value,
+        ]);
+
+        // +20 points per pair
+        setScore((prev) => prev + 20);
+
+        setTimeout(() => {
+          setFlippedCards([]);
+          setDisabled(false);
+        }, 500);
+      } else {
+        setTimeout(() => {
+          setFlippedCards([]);
+          setDisabled(false);
+        }, 1000);
+      }
+    }
+  };
+
+  const isFlipped = (card: CardType) => {
+    return (
+      flippedCards.includes(card.id) ||
+      matchedCards.includes(card.value)
+    );
+  };
+
+  const getColor = (value: number) => {
+    const colors: { [key: number]: string } = {
+      1: "#ef4444",
+      2: "#65a30d",
+      3: "#f59e0b",
+      4: "#8b5cf6",
+      5: "#2563eb",
+      6: "#ec4899",
+      7: "#0891b2",
+      8: "#b45309",
+    };
+
+    return colors[value];
+  };
+
+  const allMatched = matchedCards.length === 8;
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.title}>
+        Memory Card Game
+      </Text>
+
+      {/* Score and Moves */}
+      <View style={styles.infoContainer}>
+        <View style={styles.infoBox}>
+          <Text style={styles.label}>
+            ⭐ Score
+          </Text>
+
+          <Text style={styles.infoValue}>
+            {score}
+          </Text>
+        </View>
+
+        <View style={styles.infoBox}>
+          <Text style={styles.label}>
+            🔄 Moves
+          </Text>
+
+          <Text style={styles.infoValue}>
+            {moves}
+          </Text>
+        </View>
+      </View>
+
+      {/* Grid */}
+      <View style={styles.grid}>
+        {cards.map((card) => (
+          <TouchableOpacity
+            key={card.id}
+            style={styles.card}
+            activeOpacity={0.8}
+            disabled={disabled}
+            onPress={() => handleFlip(card)}
+          >
+            <Text
+              style={[
+                styles.cardText,
+                {
+                  color: isFlipped(card)
+                    ? getColor(card.value)
+                    : "transparent",
+                },
+              ]}
+            >
+              {card.value}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Congratulations */}
+      {allMatched && (
+        <View style={styles.successBox}>
+          <Text style={styles.successTitle}>
+            🎉 Congratulations!
+          </Text>
+
+          <Text style={styles.successText}>
+            You matched all the cards!
+          </Text>
+        </View>
+      )}
+
+      {/* Restart */}
+      <TouchableOpacity
+        style={styles.button}
+        onPress={startGame}
+      >
+        <Text style={styles.buttonText}>
+          ↻ Restart Game
+        </Text>
+      </TouchableOpacity>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: "#f5f5f5",
+    alignItems: "center",
+    paddingTop: 50,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+
+  title: {
+    fontSize: 30,
+    fontWeight: "bold",
+    marginBottom: 20,
+    color: "#111",
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+
+  infoContainer: {
+    flexDirection: "row",
+    gap: 15,
+    marginBottom: 20,
+  },
+
+  infoBox: {
+    backgroundColor: "#fff",
+    width: 130,
+    padding: 15,
+    borderRadius: 15,
+    alignItems: "center",
+    elevation: 3,
+  },
+
+  label: {
+    fontSize: 16,
+    color: "#666",
+  },
+
+  infoValue: {
+    fontSize: 28,
+    fontWeight: "bold",
+    color: "#2563eb",
+  },
+
+  grid: {
+    width: "90%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
+
+  card: {
+    width: "23%",
+    aspectRatio: 1,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+    elevation: 2,
+  },
+
+  cardText: {
+    fontSize: 40,
+    fontWeight: "bold",
+  },
+
+  successBox: {
+    width: "90%",
+    backgroundColor: "#dcfce7",
+    padding: 20,
+    borderRadius: 15,
+    marginTop: 20,
+    alignItems: "center",
+  },
+
+  successTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#166534",
+  },
+
+  successText: {
+    fontSize: 16,
+    marginTop: 5,
+    color: "#166534",
+  },
+
+  button: {
+    width: "90%",
+    backgroundColor: "#2563eb",
+    padding: 18,
+    borderRadius: 15,
+    marginTop: 20,
+    alignItems: "center",
+  },
+
+  buttonText: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "bold",
   },
 });
